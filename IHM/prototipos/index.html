@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sinótico Bancada SEL</title>
+<style>
+  :root { --bg:#1b1f23; --fg:#e3e7eb; --mut:#9aa4ae; --card:#262b31; --line:#363c43; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 "Segoe UI",system-ui,sans-serif; }
+  main { max-width:1500px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:24px; margin:0 0 4px; } h2 { font-size:18px; margin:40px 0 8px; }
+  p { color:var(--mut); margin:0 0 12px; max-width:900px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0; }
+  .tabs button { font:inherit; padding:8px 14px; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:6px; cursor:pointer; }
+  .tabs button[aria-pressed="true"] { border-color:var(--fg); font-weight:600; }
+  figure { margin:0; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px; }
+  figure img { width:100%; height:auto; display:block; }
+  figcaption { color:var(--mut); font-size:13px; padding:6px 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sinótico: alta performance escura, coloração por fonte</h1>
+  <p>Versão com cabeçalho UNIFEI · SEL, painel único, coluna de seções e bloco de resumo.</p>
+  <p>Azul = alimentado pela LT1, verde = pela LT2, branco = as duas em paralelo, cinza = sem tensão. Fechado e aberto aparecem pela forma (cheio ou vazado, lâmina alinhada ou inclinada).</p>
+  <div class="tabs" role="group" aria-label="Cenário">
+    <button data-f="sinotico_1_normal_LT1.png" aria-pressed="true">1 · Normal (LT1)</button>
+    <button data-f="sinotico_2_transferencia_LT2.png" aria-pressed="false">2 · Transferência para LT2</button>
+    <button data-f="sinotico_3_paralelismo_TPPM.png" aria-pressed="false">3 · Paralelismo TPPM</button>
+    <button data-f="sinotico_4_desvio_D4.png" aria-pressed="false">4 · Desvio do D4</button>
+  </div>
+  <figure><img id="tela" src="sinotico_1_normal_LT1.png" alt="Tela do sinótico"><figcaption>1920 × 1080, símbolos em tamanho real</figcaption></figure>
+  <h2>Tela indexada de comando</h2>
+  <figure><img src="comando_estados.png" alt="Estados do popup de comando"><figcaption>Nível 0 · Nível 2 liberado · confirmação · bloqueado pelo D1 · sem saída nas 20 tags</figcaption></figure>
+  <h2>Símbolos em cada cor</h2>
+  <figure><img src="simbolos_cores.png" alt="Símbolos em cada cor de fonte"></figure>
+  <h2>Conferência dos EMF pelo GDI do Windows</h2>
+  <figure><img src="verificacao_emf_gdi.png" alt="EMF renderizados pelo GDI"></figure>
+  <figure style="margin-top:16px"><img src="verificacao_fundo_gdi.png" alt="Fundo renderizado pelo GDI"><figcaption>fundo_unifilar.emf: os vãos são os encaixes dos equipamentos.</figcaption></figure>
+</main>
+<script>
+  const img = document.getElementById('tela');
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    img.src = b.dataset.f;
+    document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+</script>
+</body>
+</html>
