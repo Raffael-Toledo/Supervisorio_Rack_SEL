@@ -1,14 +1,11 @@
-# Tela indexada de comando
+# Comando dos equipamentos (caixas de mensagem do E3)
 
-Ao clicar num disjuntor ou numa seccionadora do sinótico, abre um popup com:
-* estado do equipamento;
-* intertravamento;
-* botões de abrir e fechar, com confirmação.
+Ao clicar num disjuntor ou numa seccionadora do sinótico, o E3 mostra **duas caixas de mensagem**:
+1. o estado do equipamento (posição, energia, condição de intertravamento) e a pergunta "Deseja
+   FECHAR/ABRIR?";
+2. a confirmação do comando.
 
-É **uma** tela só (`TelaComando`). Ela recebe o equipamento clicado pelo parâmetro `Arg` do `DoModal`,
-como no tutorial "Tela Indexada" do E3.
-
-Prévia dos estados: `../prototipos/comando_estados.png`, gerada por `gerador/comando_previa.py`.
+Não há tela de comando: tudo fica num script só, no clique do XControl (`Comando_Click.vbs`).
 
 ---
 
@@ -72,10 +69,9 @@ e só com autorização do professor.
 
 ## Como está dividido o trabalho
 
-* **Fase A, sem bancada (Passos 1 a 4):** monta a tela inteira, a navegação, o intertravamento e a
-  confirmação.
+* **Fase A, sem bancada (Passos 1 a 3):** instâncias, script do clique, intertravamento e confirmação.
   * Ainda não se sabe como o RTAC trata a coil: pode ser um pulso de comando, ou 1 e 0 persistentes.
-  * Por isso a escrita na coil fica numa linha marcada nos botões ABRIR e FECHAR (Passo 2.3). Só ela
+  * Por isso a escrita na coil fica numa linha marcada no script do clique (Passo 2). Só ela
     muda depois do teste.
 * **Fase B, no laboratório (Passo 6):** os testes da coil com o professor, que definem essa rotina.
 
@@ -97,11 +93,11 @@ Propriedades, todas Públicas:
 | `Fonte` | Inteiro | a mesma cor do XControl |
 | `TagComando` | String | "Driver1.ControleS2"; **vazio = sem comando** |
 | `Liberado` | Booleano | a **próxima** manobra é permitida? (expressão abaixo) |
-| `TxtRegra` | String | condição mostrada no popup |
+| `TxtRegra` | String | condição mostrada na caixa de mensagem |
 
 **Saíram** `Esperado` (a linha "Último comando" foi tirada), `Tipo`, `TemComando`, `Saida`, `Folha`, `LiberadoFechar/Abrir` e `TxtFechar/TxtAbrir`.
 * "Tem comando" é `TagComando <> ""`.
-* `Liberado` passa a ser um só: o popup só oferece uma manobra por vez (abrir se está fechado, fechar se
+* `Liberado` passa a ser um só: a caixa só oferece uma manobra por vez (abrir se está fechado, fechar se
   está aberto). Por isso a expressão já leva a posição em conta.
 
 **As 5 instâncias com comando** (nas outras 10, `TagComando` e `TxtRegra` vazios e `Liberado` = True):
@@ -121,175 +117,57 @@ Propriedades, todas Públicas:
 
 ---
 
-## Passo 2: XControl `PainelComando` (o conteúdo do popup)
+## Passo 2: script do clique (no lugar da tela indexada)
 
-Tamanho **11642 × 14817** Himetric (440 × 560 px). O layout é o de `prototipos/comando_estados.png`.
+**Mudança de plano:** a tela indexada (`TelaComando` + `PainelComando`) falhou no teste do painel e foi
+trocada por **duas caixas de mensagem do próprio E3**. Não há tela nova nem `DoModal`.
 
-### 2.1 Propriedades
+* **1ª caixa:** nome, descrição, posição, energia e condição, e a pergunta "Deseja FECHAR S1?" (ou ABRIR).
+* **2ª caixa:** "Confirma FECHAR S1? O comando vai direto para o RTAC…".
+* Nas duas, o botão padrão é **Não**. Um Enter sem querer não manda nada.
 
-| Propriedade | Tipo | Valor |
-|---|---|---|
-| `Equip` | Equip | recebe o equipamento clicado |
-
-Só essa. A confirmação é feita pela caixa de mensagem do próprio E3 (`MsgBox`), então não há grupo de
-confirmação na tela.
-
-Para encurtar, abaixo `E.` significa `PainelComando.Equip.`.
-
-### 2.2 Objetos, de cima para baixo
-
-Monte um bloco por vez e teste. Para testar, ponha um caminho fixo em `Equip`, por exemplo `Dados.S2`.
-
-As expressões abaixo usam só comparações e `And`/`Or`/`Not`, que as associações do E3 aceitam. Onde o
-texto muda, use **um Texto por caso** e alterne pelo `Visible`, em vez de funções.
-
-**Cabeçalho**
-
-| Objeto | Configuração |
+| Situação | O que aparece |
 |---|---|
-| Figura secc. fechada | `Visible` ← `Not E.Disjuntor And E.Fechado` |
-| Figura secc. aberta | `Visible` ← `Not E.Disjuntor And Not E.Fechado` |
-| Figura disj. fechado | `Visible` ← `E.Disjuntor And E.Fechado` |
-| Figura disj. aberto | `Visible` ← `E.Disjuntor And Not E.Fechado` |
-| Texto nome | `Value` ← `E.Nome` (22 pt negrito) |
-| Texto descrição | `Value` ← `E.Descricao` (12 pt, cinza) |
-| Botão × | Click: `Screen.Close 0` |
+| Equipamento sem comando (os 10 sem coil) | Só a caixa de informação, com "Sem comando pelo supervisório". |
+| Sem comunicação (`Quality < 192`) | Posição "desconhecida" e "Comando bloqueado". |
+| Condição não atendida (`Liberado` = False) | "FECHAR bloqueado: a condição não está atendida". |
+| Liberado | 1ª caixa → Sim → 2ª caixa → Sim → confere tudo de novo → escreve na coil. |
 
-As 4 Figuras ficam no mesmo lugar e têm `OverrideFillColor` por Tabela ← `E.Fonte`, com as 4 cores do
-XControl.
+**Onde colar:** evento **Click** da `AreaClique` (o retângulo transparente por cima do XControl):
+* no XControl `Seccionadora`: todo o conteúdo de `Comando_Click.vbs`, apagando o `DoModal` que estava lá;
+* no XControl `Disjuntor`: o mesmo texto, trocando a linha `nome = Seccionadora.Nome` por
+  `nome = Disjuntor.Nome`.
 
-**ESTADO** (rótulo à esquerda, valor à direita)
+Os dados vêm de `Dados.<nome>` (Passo 1) e de `Driver1.<nome>` (posição e qualidade). Nada mais muda.
 
-| Linha | Valor |
-|---|---|
-| Posição | Digital ← `E.Fechado`: "Fechada" / "Aberta". Vale para os dois tipos, porque é "a posição". |
-| Energia | Tabela ← `E.Fonte`, no texto e na cor: 0 "Sem tensão", 1 "LT1", 2 "LT2", 3 "LT1 + LT2" |
+**Pode apagar** do projeto, porque não são mais usados: a tela `TelaComando` e o XControl `PainelComando`.
+O XObject `Equip` e as 15 instâncias **continuam**.
 
-Não há linha "Último comando": ela repetia a Posição e, sem prazo, ficava presa em "aguardando". Quem
-confirma o comando é a própria Posição (e o símbolo no sinótico).
-
-**INTERTRAVAMENTO**
-
-| Texto | `Visible` ← | Valor |
-|---|---|---|
-| Regra | `E.TxtRegra <> ""` | `Value` ← `E.TxtRegra` |
-| "Sem condição" | `E.TagComando <> "" And E.TxtRegra = ""` | fixo |
-| "Sem comando pelo supervisório" | `E.TagComando = ""` | fixo |
-| Situação (à direita) | `E.TxtRegra <> ""` | Digital ← `E.Liberado`: "atendido" / "bloqueado" (âmbar) |
-
-**COMANDO**
-
-| Objeto | Configuração |
-|---|---|
-| Botão ABRIR | `Enabled` ← `E.TagComando <> "" And E.Liberado And E.Fechado` |
-| Botão FECHAR | `Enabled` ← `E.TagComando <> "" And E.Liberado And Not E.Fechado` |
-
-* `Enabled` = False deixa o botão com o texto apagado e ele **não responde ao clique**. Assim só fica
-  clicável a manobra possível: ABRIR se está fechado, FECHAR se está aberto, e só com a regra atendida.
-* Sem comunicação (`Quality < 192`) os botões dos equipamentos com regra ficam desabilitados. É o
-  esperado.
-
-### 2.3 Scripts (Click dos dois botões)
-
-Cada botão confere a regra, pergunta pela caixa de mensagem do E3, **confere de novo** (a bancada pode
-ter mudado enquanto a caixa estava aberta) e só então escreve na coil.
-
-Dentro do XControl, o equipamento é `PainelComando.Equip` (o nome da classe + a propriedade).
-
-**FECHAR** (evento Click do botão):
-```vb
-Dim tag
-If PainelComando.Equip.TagComando = "" Then Exit Sub
-If Not PainelComando.Equip.Liberado Or PainelComando.Equip.Fechado Then Exit Sub
-If MsgBox("Fechar " & PainelComando.Equip.Nome & "?" & vbCrLf & "O comando vai direto para o RTAC.", _
-          vbYesNo + vbQuestion + vbDefaultButton2, "Comando") <> vbYes Then Exit Sub
-If PainelComando.Equip.Liberado And Not PainelComando.Equip.Fechado Then
-  Set tag = Application.GetObject(PainelComando.Equip.TagComando)
-  tag.Value = True                     ' <== ESCRITA NA COIL (ajustar na Fase B)
-Else
-  MsgBox "A condição mudou. Comando cancelado.", vbExclamation, "Comando"
-End If
-```
-
-**ABRIR** (evento Click do botão):
-```vb
-Dim tag
-If PainelComando.Equip.TagComando = "" Then Exit Sub
-If Not PainelComando.Equip.Liberado Or Not PainelComando.Equip.Fechado Then Exit Sub
-If MsgBox("Abrir " & PainelComando.Equip.Nome & "?" & vbCrLf & "O comando vai direto para o RTAC.", _
-          vbYesNo + vbQuestion + vbDefaultButton2, "Comando") <> vbYes Then Exit Sub
-If PainelComando.Equip.Liberado And PainelComando.Equip.Fechado Then
-  Set tag = Application.GetObject(PainelComando.Equip.TagComando)
-  tag.Value = False                    ' <== ESCRITA NA COIL (ajustar na Fase B)
-Else
-  MsgBox "A condição mudou. Comando cancelado.", vbExclamation, "Comando"
-End If
-```
-
-* `vbDefaultButton2` deixa o **Não** como padrão. Um Enter apertado sem querer não manda o comando.
-* A segunda conferência existe porque a bancada pode mudar enquanto a caixa de confirmação está aberta.
-* A escrita na coil fica numa linha marcada em cada botão. Só essas duas mudam depois do teste da
-  Fase B.
+O script foi testado fora do E3 (cscript, com objetos simulados) em 7 casos: fechar, abrir, "Não" na 1ª
+caixa, "Não" na 2ª, bloqueado, sem comunicação e sem comando. Nos 7, a coil só foi escrita quando devia.
 
 ---
 
-## Passo 3: tela `TelaComando`
+## Passo 3: conferência sem a bancada
 
-1. Crie uma tela com 440 × 560 px, fundo RGB(43,48,54).
-2. Insira o `PainelComando` em X 0, Y 0 e chame de `Painel`.
-3. Evento **OnPreShow** da tela:
-   ```vb
-   Sub TelaComando_OnPreShow(Arg)
-     On Error Resume Next
-     Item("Painel").Equip = Arg
-     If Err.Number <> 0 Then MsgBox "Equipamento não encontrado: " & Arg, vbExclamation, "Comando"
-   End Sub
-   ```
-
----
-
-## Passo 4: clique nos equipamentos (XControls `Disjuntor` e `Seccionadora`)
-
-Não precisa refazer os XControls, só acrescentar um objeto em cada um:
-* Um **retângulo transparente** `AreaClique`, cobrindo o XControl inteiro e por cima de tudo. Use
-  `FillStyle` vazio, sem linha.
-* No evento **Click** dele:
-
-```vb
-Application.DoModal "TelaComando", "", 1440, 366, 440, 560, "Dados." & Seccionadora.Nome, 0
-```
-No `Disjuntor`, troque `Seccionadora.Nome` por `Disjuntor.Nome`.
-
-**Posição fixa:** o popup abre sempre no canto inferior direito do painel, no espaço vazio abaixo do
-Resumo. Veja a simulação em `prototipos/comando_no_sinotico.png`.
-* **Left/Top:** 1440 e 366 px, com 16 px de margem até a borda do painel.
-* **Tamanho:** 440 × 560 px. Crie a `TelaComando` com esse tamanho (11642 × 14817 Himetric).
-* **Flags = 0:** sem barra de título, sem mover e sem centralizar. Por isso a `TelaComando` tem o
-  próprio botão **×** no canto superior direito, com `Click`: `Screen.Close 0`.
-* **Primeiro teste:** se a janela aparecer deslocada, ajuste Left/Top pela diferença medida. O manual não
-  diz se a contagem começa no canto do monitor ou da área da tela.
-Os 15 equipamentos abrem o popup; os 10 sem coil mostram só estado e "sem comando".
-
----
-
-## Passo 5: conferência da Fase A (sem bancada, ou com a bancada em Nível 0)
-
-1. **Navegação:** clique em cada um dos 15 equipamentos. O popup abre sempre no mesmo canto, com nome,
-   descrição, posição e energia certos.
-   * Nos 10 sem coil aparece "Sem comando pelo supervisório" e os botões ficam inativos.
-2. **Bloqueio:** com D1 fechado, abra a S2. ABRIR e FECHAR ficam inativos, com "Bloqueado: abra D1…".
-   Com D1 aberto, o botão certo fica ativo.
-3. **Confirmação:** FECHAR abre a caixa de mensagem "Fechar S2?". "Não" volta sem escrever nada. Confira
-   no E3 Watch que a coil não mudou.
-4. **Qualidade:** desconecte o cabo do RTAC. Os comandos ficam bloqueados (D1 com qualidade ruim).
-
-**Teste sem bancada (coil de mentira):**
+**Coil de mentira:**
 1. Crie um Tag Interno `Dados.TesteCoil` (Booleano).
 2. Em `Dados.S1`, anote e **desligue** as associações de `Fechado` e `Liberado`, e troque `TagComando`
    para `Dados.TesteCoil`.
-3. Mude `Fechado` e `Liberado` pelo E3 Watch e confira o popup. O "Sim" escreve no `TesteCoil`, e não
-   no RTAC.
-4. No fim, **volte** as duas associações e o `TagComando` = `Driver1.ControleS1`.
+3. A qualidade vem de `Driver1.S1`, então este teste precisa do **driver comunicando** (bancada em
+   Nível 0, só lendo). Sem driver, faça só o item 5.
+4. Mude `Fechado` e `Liberado` pelo E3 Watch e confira:
+
+| # | Ajuste | Clique na S1 | Esperado |
+|---|---|---|---|
+| 1 | Fechado = False, Liberado = True | Sim, Sim | `TesteCoil` = True |
+| 2 | Fechado = True, Liberado = True | Sim, Sim | `TesteCoil` = False |
+| 3 | (qualquer) | Não na 1ª ou na 2ª | `TesteCoil` não muda |
+| 4 | Liberado = False | — | "bloqueado", sem perguntar |
+
+5. **Sem driver nenhum:** clique na D4 (deve aparecer "Sem comando pelo supervisório") e na S1 (deve
+   aparecer "sem comunicação" e "Comando bloqueado"). Isso já confere o caminho do script.
+6. No fim, **volte** as associações de `Dados.S1` e `TagComando` = `Driver1.ControleS1`.
 
 ---
 
@@ -312,16 +190,16 @@ exemplo a S2 com D1 aberto).
 
 4. **Como ler o resultado:**
 
-   | Comportamento | Linha marcada nos botões |
+   | Comportamento | Linha marcada no `Comando_Click.vbs` |
    |---|---|
    | Persistente: coil fica em 1, S2 fecha; 0 abre | `tag.Value = fechar` (já está assim) |
    | Pulso: só reage à mudança (o passo b não faz nada, c e d voltam a funcionar) | `tag.Value = Not fechar` seguido de `tag.Value = fechar`, ou seja, sempre gerar a borda |
    | Pulso: 1 fecha e 0 abre, cada um pulsando | `tag.Value = fechar` (igual ao persistente) |
    | Outra coisa | me mande a tabela preenchida |
 
-5. Depois de ajustar a rotina, repita o Passo 5 na bancada em Nível 2:
-   * **manobra:** FECHAR → "Sim" → a S2 fecha e a Posição no popup muda para "Fechada";
-   * **defeito:** com a CH-1 em Simulação 2, ABRIR a S5 envia o comando e a Posição continua "Fechada".
+5. Depois de ajustar a rotina, repita o Passo 3 na bancada em Nível 2:
+   * **manobra:** FECHAR → "Sim" → a S2 fecha no sinótico;
+   * **defeito:** com a CH-1 em Simulação 2, ABRIR a S5 envia o comando e a S5 continua fechada no sinótico.
 
 ---
 
@@ -332,6 +210,6 @@ o desvio pela BT (S7, S8, D6) e a LT2.
 * No Nível 2, esses equipamentos ficam com o valor que o RTAC tiver na saída.
 * Para alimentar uma carga, eles precisam já estar fechados.
 
-O popup é genérico. Trocar quais equipamentos têm comando é só mudar `TagComando`, `Liberado` e
+O script é genérico. Trocar quais equipamentos têm comando é só mudar `TagComando`, `Liberado` e
 `TxtRegra` nas instâncias. As regras dos 15 estão em
 `ESTUDO_INTERTRAVAMENTOS.md`.
